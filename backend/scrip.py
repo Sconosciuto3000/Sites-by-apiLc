@@ -256,7 +256,7 @@ class FormaChat(BaseModel):
 
 @app.post("/chat")
 async def chat(dati: FormaChat):
-    msg_text = f"ID: {dati.session_id}\nMessaggio: '{dati.message}'
+    msg_text = f"ID: {dati.session_id}\nMessaggio: '{dati.message}'"
     msg = EmailMessage()
     msg["Subject"] = f"Messaggio Cliente Sites"
     msg["From"] = formataddr(("Sites by apiLc", EMAIL_USER))

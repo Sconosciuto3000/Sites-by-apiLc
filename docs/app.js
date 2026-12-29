@@ -1,7 +1,9 @@
-const italian = location.pathname === '/it' || location.pathname.startsWith('/it/');
+const siteBase = new URL('.', document.currentScript.src).pathname.replace(/\/$/, '');
+const localPath = location.pathname.slice(siteBase.length).replace(/\/index\.html$/, '').replace(/^\/+|\/+$/g, '');
+const italian = localPath === 'it' || localPath.startsWith('it/');
 const t = (en, it) => italian ? it : en;
-const route = (name = '', it = italian) => (it ? '/it' : '') + (name ? '/' + name : '') || '/';
-const page = location.pathname.replace(/^\/it(?=\/|$)/, '').replace(/^\/+|\/+$/g, '');
+const route = (name = '', it = italian) => siteBase + '/' + [it ? 'it' : '', name].filter(Boolean).join('/') + (it || name ? '/' : '');
+const page = localPath.replace(/^it(?:\/|$)/, '');
 const main = document.querySelector('#main');
 const params = new URLSearchParams(location.search);
 const sid = params.get('session_id') || '';
