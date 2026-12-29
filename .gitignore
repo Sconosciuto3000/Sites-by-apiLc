@@ -1,0 +1,8 @@
+.env
+
+files/
+
+__pycache__/
+
+ordini.txt
+ordini.json
