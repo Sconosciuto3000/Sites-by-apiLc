@@ -7,7 +7,7 @@ const page = localPath.replace(/^it(?:\/|$)/, '');
 const main = document.querySelector('#main');
 const params = new URLSearchParams(location.search);
 const sid = params.get('session_id') || '';
-const api = 'https://api.sites.apilc.ch';
+const api = 'https://api-sites.apilc.ch';
 document.documentElement.lang = italian ? 'it' : 'en';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let noticeTimer;
