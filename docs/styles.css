@@ -27,4 +27,9 @@ main{width:min(1100px,90%);margin:auto;min-height:65vh;animation:appear .45s eas
 .compare-actions .btn{padding:9px 13px;white-space:nowrap}
 .comparison-note{margin-top:16px;color:var(--muted);font-size:.9rem}.comparison-note strong{color:var(--accent)}
 .field-help{color:var(--muted);font-size:.82rem;line-height:1.45;margin-top:-3px}
+.subscription-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.subscription-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.subscription-card .btn{margin-top:auto}
+.subscription-notice{margin:14px 0;color:var(--muted);background:rgba(181,165,245,.06);border-left:2px solid #665989;border-radius:6px;padding:10px 14px;font-size:.9rem}
+@media(max-width:700px){.subscription-grid{grid-template-columns:1fr}.side{flex-wrap:wrap}}
 @media(max-width:700px){.comparison{min-width:730px}.comparison .feature-heading,.comparison tbody th{position:sticky;left:0;background:#111114;z-index:1;width:155px;box-shadow:1px 0 0 var(--line)}.comparison th,.comparison td{padding:12px 9px}.comparison-hint::after{content:" →"}}

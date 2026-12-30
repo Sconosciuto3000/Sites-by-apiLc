@@ -6,7 +6,13 @@ const route = (name = '', it = italian) => siteBase + '/' + [it ? 'it' : '', nam
 const page = localPath.replace(/^it(?:\/|$)/, '');
 const main = document.querySelector('#main');
 const params = new URLSearchParams(location.search);
-const sid = params.get('session_id') || '';
+const aboId = params.get('abo_id') || '';
+const pendingProjectKey = 'sites-pending-subscription-project';
+let pendingProject = '';
+if (aboId && !params.get('session_id')) {
+  try { pendingProject = sessionStorage.getItem(pendingProjectKey) || ''; } catch {}
+}
+const sid = params.get('session_id') || pendingProject;
 const api = 'https://api-sites.apilc.ch';
 document.documentElement.lang = italian ? 'it' : 'en';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,12 +67,12 @@ function orders() {
   const features = [
     [t('Custom website','Sito su misura'), [true,true,true,true]],
     [t('Project chat and preview','Chat e anteprima progetto'), [true,true,true,true]],
-    [t('Changes after delivery','Modifiche dopo la consegna'), [false,true,true,true]],
-    [t('Monthly change requests','Richieste mensili'), [false,true,true,true]],
-    [t('Change requests every two weeks','Richieste ogni due settimane'), [false,false,true,true]],
-    [t('Request changes whenever needed','Richieste quando vuoi'), [false,false,false,true]]
+    [t('Small updates whenever you need them','Piccole modifiche quando vuoi'), [false,true,true,true]],
+    [t('Monthly design requests','Richieste mensili di design'), [false,true,true,true]],
+    [t('Design requests every two weeks','Richieste di design ogni due settimane'), [false,false,true,true]],
+    [t('Design requests whenever needed','Richieste di design quando vuoi'), [false,false,false,true]]
   ];
-  const frequency = [t('No changes after delivery','Nessuna modifica dopo la consegna'),t('1 per month, up to 6 months','1 al mese, fino a 6 mesi'),t('1 every two weeks','1 ogni due settimane'),t('No fixed frequency limit','Nessun limite di frequenza')];
+  const frequency = [t('No changes after delivery','Nessuna modifica dopo la consegna'),t('1 design request per month, up to 6 months','1 richiesta di design al mese, fino a 6 mesi'),t('1 design request every two weeks, up to 6 months','1 richiesta di design ogni due settimane, fino a 6 mesi'),t('Design requests whenever needed, up to 1 year','Richieste di design quando vuoi, fino a 1 anno')];
   main.innerHTML = `<section class="section"><div class="eyebrow">${t('Pricing','Prezzi')}</div><h1 class="page-title">${t('Find your level of flexibility','Scegli la tua flessibilità')}</h1>
     <p class="lead">${t('Every plan starts with a custom website. Choose how much room you want for future changes.','Ogni piano parte da un sito su misura. Scegli quanto spazio vuoi dare alle modifiche future.')}</p>
     <p class="comparison-hint">${t('Compare the plans side by side.','Confronta i piani fianco a fianco.')}</p>
@@ -84,7 +90,8 @@ function orders() {
     <tr class="compare-actions"><th scope="row">${t('Choose a plan','Scegli un piano')}</th>
       ${plans.map(([name,type]) => `<td class="${type === 'business' ? 'featured' : ''}"><button class="btn ${type === 'business' ? 'primary' : ''}" data-plan="${type}" aria-label="${t('Select','Seleziona')} ${name}">${t('Select','Seleziona')} →</button></td>`).join('')}</tr>
     </tbody></table></div>
-    <p class="comparison-note"><strong>Business</strong> · ${t('Our recommendation for sites that change regularly. Request an update every two weeks as your business evolves.','Il nostro consiglio per i siti che cambiano regolarmente. Richiedi un aggiornamento ogni due settimane mentre la tua attività evolve.')}</p>
+    <p class="comparison-note"><strong>Business</strong> · ${t('Keep your look fresh with a design request every two weeks for up to six months. Small updates are available whenever you need them.','Rinnova lo stile con una richiesta di design ogni due settimane per un massimo di sei mesi. Le piccole modifiche sono disponibili quando vuoi.')}</p>
+    <p class="comparison-note">${t('Design requests cover visual changes such as layouts and colors. Small updates include text corrections and link changes, available on Long Life, Business and Enterprise.','Le richieste di design riguardano modifiche visive come layout e colori. Le piccole modifiche comprendono correzioni di testo e aggiornamenti dei link, disponibili con Long Life, Business ed Enterprise.')}</p>
     <p class="status" id="order-status" role="status"></p></section>`;
   main.querySelectorAll('[data-plan]').forEach(button => button.addEventListener('click', async () => {
     const buttons = [...main.querySelectorAll('[data-plan]')];
@@ -232,7 +239,32 @@ async function sessionPage() {
     }
   } catch {}
   chrome();
-  if (!valid) unavailable();
+  if (aboId && !sid) {
+    main.innerHTML = `<section class="section"><h1 class="page-title">${t('Project reference unavailable','Riferimento al progetto non disponibile')}</h1>
+      <p class="muted">${t('Open your original project link or contact support to complete activation without paying again.','Riapri il link originale del progetto o contatta l’assistenza per completare l’attivazione senza pagare di nuovo.')}</p></section>`;
+  }
+  else if (!valid) unavailable();
+  else if (page === 'developing' && aboId) {
+    try {
+      main.innerHTML = `<div class="loading-screen" role="status"><div class="spinner"></div>
+        <p>${t('Activating your subscription…','Attivazione dell’abbonamento…')}</p></div>`;
+      const result = await post('activate_abo', {session_id:sid, abo_id:aboId});
+      if (result.status !== 'ok') throw new Error('Activation incomplete');
+      const url = new URL(location.href);
+      url.searchParams.delete('abo_id');
+      url.searchParams.set('session_id', sid);
+      window.history.replaceState(null, '', url);
+      try { sessionStorage.removeItem(pendingProjectKey); } catch {}
+      chrome();
+      workspace();
+      notice(t('Subscription activated.','Abbonamento attivato.'));
+    } catch {
+      main.innerHTML = `<section class="section"><h1 class="page-title">${t('Activation pending','Attivazione in attesa')}</h1>
+        <p class="muted">${t('We could not confirm activation. Please try again.','Non è stato possibile confermare l’attivazione. Riprova.')}</p>
+        <div class="actions"><button class="btn primary" id="retry-activation">${t('Retry activation','Riprova attivazione')}</button></div></section>`;
+      document.querySelector('#retry-activation').onclick = () => location.reload();
+    }
+  }
   else {
     if (page === 'finish') questionnaire();
     else workspace();
@@ -287,7 +319,8 @@ function workspace() {
     <p class="muted">${t('Keep in touch and review your website as it takes shape.','Resta in contatto e consulta il sito mentre prende forma.')}</p>
     <div class="workspace"><aside class="side" aria-label="${t('Project sections','Sezioni progetto')}">
     <button class="btn active" data-tab="chat">${t('Chat','Chat')}</button>
-    <button class="btn" data-tab="preview">${t('Preview','Anteprima')}</button></aside>
+    <button class="btn" data-tab="preview">${t('Preview','Anteprima')}</button>
+    <button class="btn" data-tab="subscriptions">${t('Subscriptions','Abbonamenti')}</button></aside>
     <section class="panel" id="workspace-panel"></section></div></section>`;
   const panel = document.querySelector('#workspace-panel');
   function persist() {
@@ -367,10 +400,75 @@ function workspace() {
       document.querySelector('#refresh-preview').onclick = showPreview;
     }
   }
+  async function showSubscriptions() {
+    const subscriptionNotice = `<p class="subscription-notice" role="note">${t('After payment, activation may take some time. Keep an eye on the project chat and your email for updates.','Dopo il pagamento, l’attivazione può richiedere un po’ di tempo. Controlla la chat del progetto e la tua email per eventuali aggiornamenti.')}</p>`;
+    const options = [
+      ['maintenance',t('Maintenance','Manutenzione'),t('From 20 CHF/month','Da 20 CHF/mese'),
+        t('Keep your site running smoothly with ongoing care.','Tieni il sito in forma con una cura continuativa.')],
+      ['hosting',t('Hosting','Hosting'),t('10 CHF/month','10 CHF/mese'),
+        t('Give your website a home online.','Dai al tuo sito una casa online.')]
+    ];
+    panel.innerHTML = `<h2>${t('Subscriptions','Abbonamenti')}</h2>
+      ${subscriptionNotice}
+      <p class="status" role="status">${t('Checking included services…','Verifica dei servizi inclusi…')}</p>`;
+    try {
+      const [account, stat] = await Promise.all([
+        post('abo', {session_id:sid}),
+        post('abo_stat', {session_id:sid})
+      ]);
+      if (tab !== 'subscriptions') return;
+      if (!['expired','active'].includes(account.account) ||
+          !stat || !options.every(([id]) => ['active','expired','none'].includes(stat[id]))) {
+        throw new Error('Invalid response');
+      }
+      panel.innerHTML = `<h2>${t('Subscriptions','Abbonamenti')}</h2>
+        <p class="muted">${t('Choose ongoing services for your website.','Scegli i servizi continuativi per il tuo sito.')}</p>
+        ${subscriptionNotice}
+        <div class="subscription-grid">${options.map(([id,name,price,desc]) => {
+          const included = account.account !== 'expired' || stat[id] === 'active';
+          return `<article class="card subscription-card"><h3>${name}</h3><p class="price">${price}</p>
+            <p class="muted">${desc}</p><button class="btn ${included ? '' : 'primary'}" data-abo="${id}" ${included ? 'disabled' : ''}>
+            ${included ? t('Already included','Già incluso') : t('Activate subscription','Attiva abbonamento')} </button></article>`;
+        }).join('')}</div><p id="abo-status" class="status" role="status"></p>`;
+      panel.querySelectorAll('[data-abo]:not(:disabled)').forEach(button => button.onclick = async () => {
+        const buttons = [...panel.querySelectorAll('[data-abo]')];
+        const available = buttons.filter(b => !b.disabled);
+        buttons.forEach(b => b.disabled = true);
+        const status = panel.querySelector('#abo-status');
+        status.textContent = t('Opening Stripe checkout…','Apertura del pagamento Stripe…');
+        try {
+          const result = await post('get_abo', {abo:button.dataset.abo, session_id:sid});
+          const url = webUrl(result.url);
+          if (!url) throw new Error('Missing checkout URL');
+          // Keep the project reference in this tab for the Stripe return.
+          try {
+            sessionStorage.setItem(pendingProjectKey, sid);
+          } catch {
+            status.textContent = t('This browser cannot retain the project for the checkout return.','Questo browser non può conservare il progetto per il ritorno dal pagamento.');
+            available.forEach(b => b.disabled = false);
+            return;
+          }
+          location.assign(url);
+        } catch {
+          status.textContent = t('Checkout is unavailable. Please try again.','Pagamento non disponibile. Riprova.');
+          available.forEach(b => b.disabled = false);
+        }
+      });
+    } catch {
+      if (tab !== 'subscriptions') return;
+      panel.innerHTML = `<h2>${t('Subscriptions','Abbonamenti')}</h2>
+        ${subscriptionNotice}
+        <p class="status">${t('Subscription status is unavailable.','Stato degli abbonamenti non disponibile.')}</p>
+        <button class="btn" id="retry-abo">${t('Try again','Riprova')}</button>`;
+      panel.querySelector('#retry-abo').onclick = showSubscriptions;
+    }
+  }
   document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => {
     tab = button.dataset.tab;
     document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === button));
-    if (tab === 'chat') showChat(); else showPreview();
+    if (tab === 'chat') showChat();
+    else if (tab === 'preview') showPreview();
+    else showSubscriptions();
   });
   showChat();
   receive();
@@ -386,7 +484,7 @@ function legal() {
     [t('Questions and requests','Domande e richieste'),t('For privacy questions or requests about your information, contact us through your project chat.','Per domande sulla privacy o richieste sui tuoi dati, contattaci tramite la chat del progetto.')]
   ] : [
     [t('Service','Servizio'),t('Sites by apiLc creates websites based on the brief you submit after payment. The plan selected determines the change requests included.','Sites by apiLc realizza siti sulla base del questionario inviato dopo il pagamento. Il piano scelto determina le richieste di modifica incluse.')],
-    [t('Plans and changes','Piani e modifiche'),t('Base includes no changes after delivery. Long Life includes one request per month for up to six months. Business allows one request every two weeks. Enterprise allows requests whenever needed.','Base non include modifiche dopo la consegna. Long Life include una richiesta al mese per un massimo di sei mesi. Business consente una richiesta ogni due settimane. Enterprise consente richieste quando necessario.')],
+    [t('Plans and changes','Piani e modifiche'),t('Base includes no changes after delivery. Long Life includes one design request per month for up to six months. Business allows one design request every two weeks for up to six months. Enterprise allows design requests whenever needed for up to one year. Long Life, Business and Enterprise also include small updates whenever needed.','Base non include modifiche dopo la consegna. Long Life include una richiesta di design al mese per un massimo di sei mesi. Business consente una richiesta di design ogni due settimane per un massimo di sei mesi. Enterprise consente richieste di design quando vuoi per un massimo di un anno. Long Life, Business ed Enterprise includono anche piccole modifiche quando vuoi.')],
     [t('Your content','I tuoi contenuti'),t('Provide content you have permission to use and describe your requirements accurately.','Fornisci contenuti che hai il diritto di utilizzare e descrivi accuratamente le tue esigenze.')],
     [t('Payments and communication','Pagamenti e comunicazioni'),t('Checkout is completed through Stripe. Use the project chat to discuss progress and request changes.','Il pagamento avviene tramite Stripe. Usa la chat del progetto per seguire il lavoro e richiedere modifiche.')]
   ];
